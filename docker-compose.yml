@@ -1,0 +1,87 @@
+# docker compose up -> PostgreSQL 16, the PHP API on :8080 and the web UI on :5173.
+# Settings come from the environment or a .env file next to this one (see .env.example).
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${DB_USER:-sync}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-sync}
+      POSTGRES_DB: ${DB_NAME:-sync}
+    ports:
+      - "${DB_PUBLISH_PORT:-5432}:5432"
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-sync} -d ${DB_NAME:-sync}"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/php.Dockerfile
+    working_dir: /app
+    volumes:
+      - ./:/app
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-sync}
+      DB_PASSWORD: ${DB_PASSWORD:-sync}
+      DB_NAME: ${DB_NAME:-sync}
+      SYNC_TIMEZONE: ${SYNC_TIMEZONE:-Pacific/Auckland}
+      SYNC_STORAGE_DIR: /app/storage
+      CORS_ORIGINS: http://localhost:5173
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    command: >
+      sh -c "composer install --no-interaction --no-progress
+      && php bin/sync create-schema
+      && php -S 0.0.0.0:8080 public/index.php"
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'exit(@file_get_contents(\"http://localhost:8080/api/health\") ? 0 : 1);'"]
+      interval: 5s
+      retries: 30
+
+  web:
+    image: node:22
+    working_dir: /app/web
+    volumes:
+      - ./:/app
+      # Keep Linux node_modules out of the host checkout.
+      - web_node_modules:/app/web/node_modules
+    environment:
+      API_URL: http://api:8080
+    depends_on:
+      - api
+    ports:
+      - "5173:5173"
+    command: sh -c "npm ci --no-audit --no-fund && npm run dev"
+
+  # Full test suite against the db service: docker compose run --rm test
+  test:
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: docker/php.Dockerfile
+    working_dir: /app
+    volumes:
+      - ./:/app
+    environment:
+      TEST_DB_HOST: db
+      TEST_DB_PORT: 5432
+      TEST_DB_NAME: sync_test
+      TEST_DB_USER: ${DB_USER:-sync}
+      TEST_DB_PASSWORD: ${DB_PASSWORD:-sync}
+    depends_on:
+      db:
+        condition: service_healthy
+    command: sh -c "composer install --no-interaction --no-progress && vendor/bin/phpunit"
+
+volumes:
+  dbdata:
+  web_node_modules:

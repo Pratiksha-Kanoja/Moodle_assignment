@@ -1,0 +1,48 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Generates a large, deliberately messy enrolment export for load testing.
+ * Usage: php bin/generate-csv <rows> [output.csv] [seed]
+ */
+
+$rows = (int) ($argv[1] ?? 200000);
+$out = $argv[2] ?? 'php://stdout';
+mt_srand((int) ($argv[3] ?? 42));
+
+$first = ['Linh', 'Omar', 'Minh', 'Mei', 'Jane', 'Aroha', 'Sofia', 'Priya', 'John', 'Wiremu', 'Zoë', 'José'];
+$last = ['Nakamura', 'Doe', 'Smith', 'Kowalski', 'Tran', 'Patel', "O'Brien", 'Garcia', 'Williams', 'Ngata'];
+$courses = ['PHY210', 'BIO150', 'CS101', 'ENG120', 'MATH200', 'HIST310', 'CHEM101', 'ART100'];
+$roles = ['student', 'student', 'student', 'teacher', 'assistant'];
+
+$h = fopen($out, 'wb');
+fputcsv($h, ['email', 'first_name', 'last_name', 'course_code', 'role', 'starts_at', 'ends_at', 'status', 'source_updated_at', 'notes'], ',', '"', '');
+for ($i = 1; $i <= $rows; $i++) {
+    $user = intdiv($i, 3) + 1;
+    $email = "user{$user}@example.com";
+    $course = $courses[$i % count($courses)];
+    $day = sprintf('%02d', ($i % 27) + 1);
+    $row = [
+        $email,
+        $first[$user % count($first)],
+        $last[$user % count($last)],
+        $course,
+        $roles[$user % count($roles)],
+        "2026-03-{$day}T09:00:00",
+        "2026-11-{$day}T17:00:00",
+        $i % 7 === 0 ? 'suspended' : 'active',
+        "2026-02-{$day}T08:00:00",
+        '',
+    ];
+    $r = mt_rand(1, 1000);
+    if ($r <= 5) { $row[0] = "bad{$i}@@example.com"; }
+    elseif ($r <= 10) { $row[2] = ''; }
+    elseif ($r <= 15) { $row[5] = '2026-13-01T09:00:00'; }
+    elseif ($r <= 20) { [$row[5], $row[6]] = [$row[6], $row[5]]; }
+    elseif ($r <= 30) { $row[0] = '  ' . strtoupper($email) . ' '; $row[1] = strtoupper($row[1]); }
+    elseif ($r <= 35) { $row[9] = "Note with, comma and \"quotes\"\nand a newline"; }
+    fputcsv($h, $row, ',', '"', '');
+}
+fclose($h);

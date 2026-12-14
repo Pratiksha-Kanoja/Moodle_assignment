@@ -1,0 +1,17 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use EnrolmentSync\Cli\SyncCommand;
+use EnrolmentSync\Container;
+
+$autoload = dirname(__DIR__) . '/vendor/autoload.php';
+if (!is_file($autoload)) {
+    fwrite(STDERR, "Dependencies are not installed. Run: composer install\n");
+    exit(1);
+}
+require $autoload;
+
+$command = new SyncCommand(static fn (): Container => Container::fromEnvironment());
+exit($command->run(array_slice($argv, 1)));

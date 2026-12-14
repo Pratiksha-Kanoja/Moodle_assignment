@@ -1,0 +1,24 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// MCP server (stdio) exposing preview_import and apply_import.
+
+use EnrolmentSync\Container;
+use EnrolmentSync\Mcp\McpServer;
+use EnrolmentSync\Mcp\PreviewToken;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+try {
+    $container = Container::fromEnvironment();
+} catch (\InvalidArgumentException $e) {
+    fwrite(STDERR, 'Configuration error: ' . $e->getMessage() . "\n");
+    exit(1);
+}
+// A per-process secret is enough: tokens only need to survive between a
+// preview and an apply made through this same server process.
+$secret = $container->config->tokenSecret !== '' ? $container->config->tokenSecret : random_bytes(32);
+$server = new McpServer(static fn () => $container->importer(), new PreviewToken($secret));
+$server->serve(STDIN, STDOUT);

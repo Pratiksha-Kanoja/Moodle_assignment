@@ -1,0 +1,35 @@
+{
+    "name": "moodle-challenge/enrolment-sync",
+    "description": "Import SIS enrolment CSV exports into PostgreSQL (CLI, HTTP API, MCP server).",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.4",
+        "ext-pdo": "*",
+        "ext-pdo_pgsql": "*",
+        "ext-mbstring": "*",
+        "ext-json": "*"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5"
+    },
+    "suggest": {
+        "ext-intl": "Unicode NFC normalisation of names and emails"
+    },
+    "autoload": {
+        "psr-4": {
+            "EnrolmentSync\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "EnrolmentSync\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
